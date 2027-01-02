@@ -225,7 +225,7 @@ When one side is done sending data, it sends a **FIN** packet. FIN means:
 
 This is a graceful close. The side that sends FIN may still receive data from the other side. The connection is then **half closed**: data can still flow in one direction, but not the other.
 
-When the other side is also done sending, it sends its own FIN. Each FIN must be acknowledged, and like `SYN`, a `FIN` consumes one sequence number in its byte-stream numbering space. Once both sides have sent FIN and both FINs have been acknowledged, neither side will send more data, and the connection is closed.
+When the other side is also done sending, it sends its own FIN. Each FIN must be acknowledged, and like `SYN`, a `FIN` consumes one sequence number in its byte-stream numbering space (any payload bytes carried on a `FIN` segment also advance the sequence space). Once both sides have sent FIN and both FINs have been acknowledged on both directions, the connection is closed.
 
 ### 3.4 Abrupt Teardown with RST
 
@@ -246,7 +246,7 @@ A TCP connection moves through states. A full TCP state diagram includes many er
 3. Send FIN -> **FIN_WAIT_1**
 4. Receive ACK -> **FIN_WAIT_2**
 5. Receive FIN -> send ACK -> **TIME_WAIT**
-6. Wait for a while -> **CLOSED**
+6. Wait for a bounded period (typically $2 \times \text{MSL}$ so delayed segments from the old connection do not leak into a new one) -> **CLOSED**
 
 The **ESTABLISHED** state is where normal data transfer happens. The states before it handle connection setup. The states after it handle teardown.
 
@@ -276,7 +276,7 @@ The second option is called **piggybacking**. It saves packets because the ACK r
 
 Piggybacking sounds attractive, but it creates a timing problem. TCP runs in the operating system, and the operating system does not know when the application will produce more data. The application might send more data immediately, or it might never send more data.
 
-If TCP waits too long, the sender on the other side may time out and retransmit unnecessarily. If TCP sends an empty ACK immediately, it avoids that risk but may waste a packet. This is a practical trade-off in TCP implementation.
+If TCP waits too long, the sender on the other side may time out and retransmit unnecessarily; in practice, TCP stacks use **delayed ACK** timers (often capped around tens to hundreds of milliseconds) rather than waiting indefinitely, and combining delayed ACKs with Nagle's algorithm can introduce noticeable latency spikes. If TCP sends an empty ACK immediately, it avoids that delay risk at the cost of an extra packet. This is a practical trade-off in TCP implementation.
 
 ### 4.3 SYN-ACK Is Always Sent Immediately
 
@@ -327,7 +327,7 @@ So:
 The window size $W$ is limited by two main factors:
 
 1. **Flow control.**  
-   The receiver advertises how much buffer space it has for out-of-order data. This is often called the **advertised window** or `rwnd`. If the receiver advertises space for only 5,000 more bytes (or `rwnd` equivalent to a few segments), the sender must not exceed that.
+   The receiver advertises how much buffer space it has for out-of-order data. This is often called the **advertised window** or `rwnd` (in real TCP, the 16-bit header field can be multiplied by the **Window Scale** option negotiated during the handshake). If the receiver advertises space for only 5,000 more bytes (or `rwnd` equivalent to a few segments), the sender must not exceed that.
 
 2. **Congestion control.**  
    The sender limits how much data it puts into the network so it does not overload the network. This limit is often called the **congestion window** or `cwnd`.
@@ -428,7 +428,7 @@ The TCP header also includes:
 
 - **Header length (Data Offset)**: Tells the receiver how long the TCP header is (in 32-bit words). This is needed because TCP options can make the header variable length.
 - **Urgent pointer**: Historically used to mark urgent data. It is rarely used today.
-- **Reserved bits**: Set aside for future use (alongside congestion-related flags such as `ECE` and `CWR` in modern TCP).
+- **Reserved bits**: Set aside for future use (do not conflate them with congestion-notification **flags** such as `ECE` and `CWR` in modern TCP).
 - **Options**: Variable-length fields for extra functionality (e.g., Window Scale, Timestamps, and SACK permitted).
 
 After the header comes the TCP payload: the actual bytes of the byte stream.
