@@ -143,7 +143,7 @@ That creates an incentive to cheat. A malicious or aggressive user could:
 - Start with a much larger initial window.
 - Open many connections and get more total bandwidth.
 
-In the simple AIMD fairness picture, two honest flows increase equally. If one flow cheats by increasing twice as fast, the system can settle at an unfair point. In the lecture's example, the cheating flow ends up with roughly twice the bandwidth of the honest flow, such as a 2/3 versus 1/3 split.
+In the simple AIMD fairness picture, two honest flows increase equally. If one flow cheats by increasing twice as fast, the system can settle at an unfair point. In the lecture's illustrative example, the cheating flow ends up with roughly twice the bandwidth of the honest flow (such as a 2/3 versus 1/3 split), though exact equilibrium shares depend on backoff rules, RTTs, and loss synchronization.
 
 Why doesn't the Internet collapse from cheating?
 
@@ -178,7 +178,7 @@ This coupling creates a modularity problem. Sometimes an application wants one f
 - **Video streaming** may want congestion control but not reliability. If a packet is late, the application may prefer to skip it and continue rather than wait for retransmission.
 - **A sensor that sends one packet per hour** may want reliability but not congestion control. One packet per hour will not congest the network.
 
-With TCP as commonly implemented, you get both reliability and congestion control together. If you want only one, you often need a different design. For example, doing congestion control over UDP is not obvious because UDP has no ACKs and no duplicate ACKs.
+With TCP as commonly implemented, you get both reliability and congestion control together. If you want only one, you often need a different design. Bare UDP itself provides no ACKs or duplicate ACKs, so doing congestion control over UDP is not built in — though modern protocols like QUIC implement their own ACK, loss-detection, and congestion-control machinery on top of UDP.
 
 **Core idea:** TCP bundles reliability and congestion control. That is convenient for many applications, but it makes it hard to separate the two when an application needs only one.
 
@@ -329,7 +329,7 @@ Fair queuing at R1 did not prevent congestion at R2. The only real solution is f
 
 Routers can also help by giving hosts an explicit congestion signal. This is **Explicit Congestion Notification (ECN)**.
 
-In the simplified lecture description, an IP header contains a bit that is normally 0. When a router experiences congestion, it can change the bit to 1 before forwarding the packet. The receiver notices the ECN bit and leaves it set in the ACK so that the sender also learns that congestion occurred. The sender can then slow down, for example by treating the ECN signal like a loss and cutting its rate.
+In the simplified lecture description, an IP header carries an ECN mark that is normally clear. When a router experiences congestion, it can set the congestion-experienced mark before forwarding the packet. In real protocols, the IP header uses a 2-bit ECN field (`ECT(0)`, `ECT(1)`, `CE`), and the receiver echoes congestion back via TCP flags (such as `ECE`/`CWR` or `AE`) rather than leaving the IP header bit unchanged in the ACK. The sender can then slow down, for example by treating the ECN signal like a loss and cutting its rate.
 
 ECN has several benefits:
 
