@@ -454,7 +454,7 @@ In MIMD, both flows multiply when there is no congestion and divide when there i
 
 Suppose Flow 2 always has twice the rate of Flow 1. If both double, Flow 2 still has twice the rate of Flow 1. If both halve, Flow 2 still has twice the rate of Flow 1.
 
-Multiplicative changes preserve the ratio between the flows. The flows never become more equal.
+Under synchronized loss and similar RTTs, multiplicative changes preserve the ratio between the flows, so the flows never become more equal (asymmetric loss or differing RTTs can shift trajectories away from this idealization).
 
 Graphically, multiplicative changes move along a ray toward the origin. That ray does not move the system closer to the fairness line unless it already lies on it.
 
@@ -656,7 +656,7 @@ This is event-driven congestion control.
 
 The two loss signals are not equally bad:
 
-- **Three duplicate ACKs** mean one packet was probably lost, but later packets are still arriving. This is a minor loss. Classic TCP cuts `cwnd` in half, updates `ssthresh`, and continues in congestion avoidance (AIMD). *(Full Fast Recovery details are omitted here for clarity.)*
+- **Three duplicate ACKs** mean one packet was probably lost, but later packets are still arriving. This is a minor loss. Classic TCP cuts `cwnd` in half, updates `ssthresh`, and continues in congestion avoidance (AIMD). *(Full Fast Recovery details are omitted here for clarity; real Reno/NewReno typically inflates `cwnd` to `ssthresh + 3` MSS during recovery rather than literally jumping straight to `cwnd = ssthresh`.)*
 - **Timeout** means the sender has not received ACKs for a long time. It may have lost several packets. This is a severe loss. TCP records the new `ssthresh`, drops `cwnd` to `1`, and restarts slow start until `cwnd` reaches `ssthresh`.
 
 ### 8.3 Event-Driven Slow Start
@@ -716,7 +716,7 @@ So `cwnd` goes from 3 to 4 after one RTT.
 
 On the next RTT, `cwnd = 4`. Each ACK adds $1/4$. Four ACKs add 1, so `cwnd` goes from 4 to 5.
 
-This gives gentle additive increase.
+This gives gentle additive increase (note that if delayed ACKs coalesce multiple segments into fewer ACKs, per-RTT growth slows proportionally).
 
 ### 8.5 Leaving Slow Start and Remembering Safety: `ssthresh`
 
