@@ -7,7 +7,7 @@
 - [1. Why Do We Need a Transport Layer?](#1-why-do-we-need-a-transport-layer)
 - [2. Demultiplexing with Ports](#2-demultiplexing-with-ports)
   - [2.1 The Demultiplexing Problem at Layer 4](#21-the-demultiplexing-problem-at-layer-4)
-  - [2.2 Well-Known Ports vs. Private Ports](#22-well-known-ports-vs-private-ports)
+  - [2.2 Port Ranges: Well-Known, Registered, and Dynamic Ports](#22-port-ranges-well-known-registered-and-dynamic-ports)
 - [3. What Does Reliability Mean?](#3-what-does-reliability-mean)
   - [3.1 Delivery Models](#31-delivery-models)
   - [3.2 What "Guarantee" Really Means](#32-what-guarantee-really-means)
@@ -531,7 +531,7 @@ In both cases, the ambiguity lies in *which* specific out-of-order packets were 
 
 This is an important distinction:
 
-- **Sending new packets**: safe, because each ACK frees one window slot.
+- **Pacing new packets**: still governed by a window rule (conceptual slot release in the simplified model, or Fast Recovery `cwnd` inflation in real TCP).
 - **Retransmitting lost packets**: sometimes ambiguous with cumulative ACKs when multiple packets are lost.
 
 ---
@@ -544,9 +544,9 @@ The idea is to **encode redundancy into the data itself**. This is related to er
 
 Suppose you want to send five packets. Instead of sending those five packets directly, you encode them into 20 packets. Each of the 20 packets contains some useful information about the original five packets. With a strong erasure code (such as an MDS code), receiving any $k$ coded packets suffices to reconstruct all five original packets; fountain/Raptor codes generalize this idea so a receiver can decode once it collects roughly $k(1 + \varepsilon)$ packets from a large stream.
 
-That is a powerful property. It does not matter which 10 packets arrive. Any 10 of them are enough.
+That is a powerful property. In a concrete 10-of-20 threshold example, it does not matter which 10 packets arrive — any 10 of them are enough.
 
-This kind of scheme is used in coding theory and appears in systems such as fountain codes and raptor codes. It is not free, however. Encoding redundancy costs bandwidth: to send five packets of original data, you may need to send 20 packets. The efficiency depends on the ratio between the number of packets you must receive and the number of packets you send.
+This kind of scheme is used in coding theory and appears in systems such as fountain codes and Raptor codes.
 
 For example:
 
