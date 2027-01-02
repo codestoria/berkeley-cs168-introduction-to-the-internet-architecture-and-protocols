@@ -434,7 +434,6 @@ The transitions are:
 | Slow start | Triple duplicate ACK | Fast recovery | Fast retransmit, `ssthresh = max(cwnd/2, 1)`, `cwnd = ssthresh + 3` |
 | Congestion avoidance | Triple duplicate ACK | Fast recovery | Fast retransmit, `ssthresh = max(cwnd/2, 1)`, `cwnd = ssthresh + 3` |
 | Congestion avoidance | Single duplicate ACK | Congestion avoidance | Stay |
-| Congestion avoidance | Triple duplicate ACK | Fast recovery | Fast retransmit, cut `cwnd`, inflate by 3 |
 | Fast recovery | More duplicate ACKs | Fast recovery | `cwnd += 1` per duplicate ACK |
 | Fast recovery | New ACK | Congestion avoidance | `cwnd = ssthresh` |
 
