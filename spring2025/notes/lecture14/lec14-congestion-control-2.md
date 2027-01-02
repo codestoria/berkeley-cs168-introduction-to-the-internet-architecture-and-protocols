@@ -272,7 +272,7 @@ Suddenly, ACK 111 arrives. The window leaps forward from 101 to 111. If the wind
 
 For example, if the window size were 500, the sender might suddenly be allowed to send a large burst of packets. That is bad for two reasons:
 
-1. It creates an sudden burst of traffic.
+1. It creates a sudden burst of traffic.
 2. After the burst, the sender may again have to wait for an ACK before continuing.
 
 So a single packet loss can cause:
@@ -392,10 +392,9 @@ What happens?
 1. Increment duplicate ACK count.
 2. If count equals 3:
    - Retransmit the leftmost missing packet.
-   - Cut `cwnd` in half.
-   - Set `ssthresh = cwnd_old / 2`.
+   - Save `cwnd_old = cwnd` and set `ssthresh = max(cwnd_old / 2, 1)`.
    - Enter fast recovery.
-   - Set `cwnd = cwnd/2 + 3` to give credit for the three duplicate ACKs.
+   - Set `cwnd = ssthresh + 3` to give credit for the three duplicate ACKs (avoiding a second halving of `cwnd`).
 3. If count is greater than 3:
    - Stay in fast recovery.
    - Add 1 to `cwnd`.
@@ -432,8 +431,8 @@ The transitions are:
 | Slow start | New ACK | Slow start | `cwnd += 1` |
 | Slow start | `cwnd >= ssthresh` | Congestion avoidance | Switch to additive increase |
 | Slow start | Single duplicate ACK | Slow start | Stay; not enough evidence of loss |
-| Slow start | Triple duplicate ACK | Fast recovery | Fast retransmit, cut `cwnd`, inflate by 3 |
-| Congestion avoidance | New ACK | Congestion avoidance | `cwnd += 1/cwnd` |
+| Slow start | Triple duplicate ACK | Fast recovery | Fast retransmit, `ssthresh = max(cwnd/2, 1)`, `cwnd = ssthresh + 3` |
+| Congestion avoidance | Triple duplicate ACK | Fast recovery | Fast retransmit, `ssthresh = max(cwnd/2, 1)`, `cwnd = ssthresh + 3` |
 | Congestion avoidance | Single duplicate ACK | Congestion avoidance | Stay |
 | Congestion avoidance | Triple duplicate ACK | Fast recovery | Fast retransmit, cut `cwnd`, inflate by 3 |
 | Fast recovery | More duplicate ACKs | Fast recovery | `cwnd += 1` per duplicate ACK |
@@ -450,9 +449,9 @@ Different TCP congestion-control variants make different choices.
 | Variant | Behavior |
 |---|---|
 | TCP Tahoe | On triple duplicate ACKs, drops `cwnd` all the way to 1 and restarts slow start. More conservative; no fast recovery. |
-| TCP Reno | On triple duplicate ACKs, cuts `cwnd` in half; on timeout, `cwnd = 1`. No fast recovery. |
-| TCP NewReno | Reno plus improved fast recovery. This is the model used in the lecture. |
-| TCP SACK | Adds selective acknowledgments so the receiver can report exactly which packets arrived. Helps with the ambiguity problem of cumulative ACKs. |
+| TCP Reno | Introduced fast recovery alongside fast retransmit: on triple duplicate ACKs, sets `ssthresh` to half and inflates `cwnd` during recovery; on timeout, `cwnd = 1`. |
+| TCP NewReno | Refines Reno's fast recovery to handle multiple losses within one window (partial ACKs) without exiting recovery prematurely. This is the simplified model used in the lecture. |
+| TCP SACK | Negotiated via `SACK-Permitted` so the receiver can report non-contiguous blocks and reduce cumulative-ACK ambiguity; falls back cleanly if the peer does not support it. |
 
 Are different variants compatible?
 
