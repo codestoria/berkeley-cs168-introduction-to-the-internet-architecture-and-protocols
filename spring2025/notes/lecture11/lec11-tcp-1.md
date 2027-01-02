@@ -79,7 +79,7 @@ At Layer 3, a protocol field tells the receiver whether the payload is TCP or UD
 
 At Layer 4, after you unwrap the TCP header, you face a similar problem: **which application at Layer 7 should receive this payload?** Your computer might be running Slack, an email server, and a web browser simultaneously, all using the Internet. Ports solve this problem. A port identifies the attachment point between an application and the operating system. The OS uses the port number to pass the packet to the correct application.
 
-### 2.2 Well-Known Ports vs. Private Ports
+### 2.2 Port Ranges: Well-Known, Registered, and Dynamic Ports
 
 Ports are 16 bits long, so the range is 0–65,535.
 
@@ -153,7 +153,7 @@ There are two ways to inform the sender:
 1. **Explicit negative acknowledgment (NACK)**: The recipient sends a message saying "I did not receive a correct packet, please resend." The sender retransmits immediately.
 2. **No NACK, just silence**: The recipient sends neither ACK nor NACK. The sender times out and retransmits.
 
-Both work. Standard TCP has no explicit NACK packets, relying instead on timeouts and duplicate ACKs (with optional extensions such as SACK for selective feedback).
+Both work. TCP does not use explicit NACK packets on the normal data path to request retransmissions, relying instead on timeouts and duplicate ACKs (with extensions such as SACK/DSACK providing selective feedback rather than full NACK semantics).
 
 ### 4.4 Delay
 
@@ -285,7 +285,7 @@ $$
 W = \text{RTT} \times \text{Bandwidth}
 $$
 
-**Intuition**: During the first RTT — the time between sending packet 1 and receiving ACK 1 — the sender should be able to send packets continuously without stopping. If the sender can transmit 10 packets per second and the RTT is 5 seconds, then it can send 50 packets before ACK 1 returns. So set $W = 50$. If $W$ were 20, the sender would send 20 packets and then idle for the remaining time, wasting capacity.
+**Intuition**: During the first RTT — the time between sending packet 1 and receiving ACK 1 — the sender should be able to send packets continuously without stopping. Using illustrative teaching numbers, if the sender can transmit 10 packets per second and the RTT is 5 seconds, then it can send 50 packets before ACK 1 returns (real-world RTTs are typically much shorter, often milliseconds or less). So set $W = 50$. If $W$ were 20, the sender would send 20 packets and then idle for the remaining time, wasting capacity.
 
 **What is "bandwidth" here?** It is the bandwidth of the **bottleneck link** — the slowest link on the path. If the worst link can carry 5 packets per second, your bandwidth is 5.
 
@@ -449,7 +449,7 @@ Packet 5 was probably lost. The sender received everything around 5, but not 5 i
 
 More formally, a packet can be declared lost if $K$ later packets have been acknowledged. A common choice is $K = 3$. So if packet 5 is missing, and packets 6, 7, and 8 have been acknowledged, that is a strong indication that packet 5 was lost. The sender can retransmit packet 5 immediately instead of waiting for the timeout.
 
-This is much faster than waiting for a timeout. Packets often arrive on the order of nanoseconds or microseconds, while a timeout may be on the order of milliseconds. One millisecond is one million nanoseconds. Waiting for a few later packets is much faster than waiting for a timeout.
+This is much faster than waiting for a timeout. Depending on the network, inter-packet arrival gaps are often on the order of microseconds (or sub-microsecond/nanoseconds inside a datacenter), whereas RTO timeouts are typically on the order of milliseconds or longer. Waiting for a few later packets is much faster than waiting for a timeout.
 
 With **individual ACKs**, the gap is obvious. The sender receives separate ACKs for packets 1, 2, 3, 4, 6, 7, and 8. It can see that packet 5 is missing and that three later packets, 6, 7, and 8, have arrived. So it retransmits packet 5.
 
@@ -522,11 +522,12 @@ TCP lives with this ambiguity. In practice, there are ad hoc heuristics, but cum
 
 ### 10.6 What the Sender Still Knows
 
-Even when cumulative ACKs are ambiguous, under this simplified sliding-window counting model the sender still knows something useful: **each ACK, including a duplicate ACK, frees one slot in the conceptual window** (note that in real TCP, duplicate ACKs do not advance `SND.UNA`; Fast Recovery instead inflates `cwnd` to keep packets flowing).
+Even when cumulative ACKs are ambiguous, the sender still has a pacing signal:
 
-Suppose the window size is 6. Every time an ACK arrives, even if it is a duplicate ACK, the sender can send one new packet. The sender may not know which of the in-flight packets was received, but it knows that the total number of packets in flight is still at most 6.
+- **In this simplified sliding-window model**: each ACK — including a duplicate ACK — is treated as freeing one conceptual slot, so the sender can keep sending new packets up to the window bound.
+- **In real TCP**: duplicate ACKs do **not** advance `SND.UNA` or retire bytes from the send buffer; instead, **Fast Recovery** inflates `cwnd` (typically by 1 MSS per duplicate ACK after the threshold) to allow new transmissions while keeping total in-flight data bounded.
 
-So the sender can still keep the window full. It knows how many packets to send. What it does not know, in the ambiguous cumulative-ACK case, is which specific packets to retransmit when the duplicate ACK counter grows beyond the threshold.
+In both cases, the ambiguity lies in *which* specific out-of-order packets were lost or delivered after the gap, not in whether the sender has any rule for pacing further packets.
 
 This is an important distinction:
 
@@ -541,7 +542,7 @@ Everything so far has assumed that reliability is achieved by **retransmitting l
 
 The idea is to **encode redundancy into the data itself**. This is related to error-correcting codes and coding schemes.
 
-Suppose you want to send five packets. Instead of sending those five packets directly, you encode them into 20 packets. Each of the 20 packets contains some useful information about the original five packets. If you receive any 10 of the 20 packets, those 10 packets contain enough information to reconstruct the original five packets.
+Suppose you want to send five packets. Instead of sending those five packets directly, you encode them into 20 packets. Each of the 20 packets contains some useful information about the original five packets. With a strong erasure code (such as an MDS code), receiving any $k$ coded packets suffices to reconstruct all five original packets; fountain/Raptor codes generalize this idea so a receiver can decode once it collects roughly $k(1 + \varepsilon)$ packets from a large stream.
 
 That is a powerful property. It does not matter which 10 packets arrive. Any 10 of them are enough.
 
